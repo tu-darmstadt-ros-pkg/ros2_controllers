@@ -52,6 +52,8 @@ class TestablePidController : public pid_controller::PidController
   FRIEND_TEST(PidControllerTest, all_parameters_set_configure_success);
   FRIEND_TEST(PidControllerTest, activate_success);
   FRIEND_TEST(PidControllerTest, reactivate_success);
+  FRIEND_TEST(PidControllerTest, reactivate_drops_reference_received_while_inactive);
+  FRIEND_TEST(PidControllerTest, reference_message_is_mapped_by_dof_name);
   FRIEND_TEST(PidControllerTest, reset_commands_at_deactivation);
   FRIEND_TEST(PidControllerTest, do_not_reset_commands_at_deactivation);
   FRIEND_TEST(PidControllerTest, test_update_logic_zero_feedforward_gain);

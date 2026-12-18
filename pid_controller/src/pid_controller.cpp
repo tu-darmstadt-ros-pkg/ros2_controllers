@@ -56,8 +56,8 @@ void reset_controller_reference_msg(
   ControllerCommandMsg & msg, const std::vector<std::string> & dof_names)
 {
   msg.dof_names = dof_names;
-  msg.values.resize(dof_names.size(), std::numeric_limits<double>::quiet_NaN());
-  msg.values_dot.resize(dof_names.size(), std::numeric_limits<double>::quiet_NaN());
+  msg.values.assign(dof_names.size(), std::numeric_limits<double>::quiet_NaN());
+  msg.values_dot.assign(dof_names.size(), std::numeric_limits<double>::quiet_NaN());
 }
 
 void reset_controller_measured_state_msg(
@@ -267,17 +267,15 @@ void PidController::reference_callback(const std::shared_ptr<ControllerReference
     msg->dof_names.size() == reference_and_state_dof_names_.size() &&
     msg->values.size() == reference_and_state_dof_names_.size())
   {
-    auto ref_msg = msg;  // simple initialization
-
-    // sort values in the ref_msg
-    reset_controller_reference_msg(*msg, reference_and_state_dof_names_);
+    ControllerReferenceMsg ref_msg;
+    reset_controller_reference_msg(ref_msg, reference_and_state_dof_names_);
 
     bool all_found = true;
     for (size_t i = 0; i < msg->dof_names.size(); ++i)
     {
       auto found_it =
-        std::find(ref_msg->dof_names.begin(), ref_msg->dof_names.end(), msg->dof_names[i]);
-      if (found_it == msg->dof_names.end())
+        std::find(ref_msg.dof_names.begin(), ref_msg.dof_names.end(), msg->dof_names[i]);
+      if (found_it == ref_msg.dof_names.end())
       {
         all_found = false;
         RCLCPP_WARN(
@@ -286,14 +284,14 @@ void PidController::reference_callback(const std::shared_ptr<ControllerReference
         break;
       }
 
-      auto position = static_cast<size_t>(std::distance(ref_msg->dof_names.begin(), found_it));
-      ref_msg->values[position] = msg->values[i];
-      ref_msg->values_dot[position] = msg->values_dot[i];
+      auto position = static_cast<size_t>(std::distance(ref_msg.dof_names.begin(), found_it));
+      ref_msg.values[position] = msg->values[i];
+      ref_msg.values_dot[position] = msg->values_dot[i];
     }
 
     if (all_found)
     {
-      input_ref_.set(*ref_msg);
+      input_ref_.set(ref_msg);
     }
   }
   else
