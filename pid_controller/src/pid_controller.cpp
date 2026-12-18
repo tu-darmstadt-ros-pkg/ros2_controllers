@@ -253,6 +253,9 @@ controller_interface::CallbackReturn PidController::on_configure(
 
 void PidController::reference_callback(const std::shared_ptr<ControllerReferenceMsg> msg)
 {
+  // values_dot is optional, a missing entry means no velocity reference
+  msg->values_dot.resize(msg->values.size(), std::numeric_limits<double>::quiet_NaN());
+
   if (msg->dof_names.empty() && msg->values.size() == reference_and_state_dof_names_.size())
   {
     RCLCPP_WARN(

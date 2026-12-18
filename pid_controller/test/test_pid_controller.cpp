@@ -291,6 +291,27 @@ TEST_F(PidControllerTest, reference_message_is_mapped_by_dof_name)
     20.0);
 }
 
+TEST_F(PidControllerTest, reference_message_without_values_dot)
+{
+  SetUpController();
+  rclcpp::executors::MultiThreadedExecutor executor;
+  executor.add_node(controller_->get_node()->get_node_base_interface());
+
+  ASSERT_TRUE(configure_succeeds(controller_));
+  ASSERT_TRUE(activate_succeeds(controller_));
+
+  publish_commands({5.0}, {});
+  controller_->wait_for_commands(executor);
+  ASSERT_EQ(
+    controller_->update(rclcpp::Time(0), rclcpp::Duration::from_seconds(0.01)),
+    controller_interface::return_type::OK);
+
+  EXPECT_EQ(
+    controller_->ordered_exported_reference_interfaces_[0]->get_optional<double>().value_or(
+      std::numeric_limits<double>::quiet_NaN()),
+    5.0);
+}
+
 /**
  * @brief Check the update logic in non chained mode with feedforward gain is 0
  *
