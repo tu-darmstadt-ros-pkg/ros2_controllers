@@ -236,6 +236,111 @@ TEST_F(PidControllerTest, reactivate_success)
     controller_interface::return_type::OK);
 }
 
+TEST_F(PidControllerTest, reactivate_drops_reference_received_while_inactive)
+{
+  SetUpController();
+
+  rclcpp::executors::MultiThreadedExecutor executor;
+  executor.add_node(controller_->get_node()->get_node_base_interface());
+
+  ASSERT_TRUE(configure_succeeds(controller_));
+  ASSERT_TRUE(activate_succeeds(controller_));
+  ASSERT_TRUE(deactivate_succeeds(controller_));
+
+  publish_commands({5.0}, {0.0});
+  controller_->wait_for_commands(executor);
+
+  ASSERT_TRUE(activate_succeeds(controller_));
+  ASSERT_EQ(
+    controller_->update(rclcpp::Time(0), rclcpp::Duration::from_seconds(0.01)),
+    controller_interface::return_type::OK);
+
+  EXPECT_EQ(
+    controller_->ordered_exported_reference_interfaces_[0]->get_optional<double>().value_or(
+      std::numeric_limits<double>::quiet_NaN()),
+    dof_state_values_[0]);
+}
+
+TEST_F(PidControllerTest, reference_message_is_mapped_by_dof_name)
+{
+  dof_names_ = {"joint1", "joint2"};
+  dof_state_values_ = {1.1, 2.2};
+  dof_command_values_ = {0.0, 0.0};
+  SetUpController("test_pid_controller_two_dofs");
+  rclcpp::executors::MultiThreadedExecutor executor;
+  executor.add_node(controller_->get_node()->get_node_base_interface());
+
+  ASSERT_TRUE(configure_succeeds(controller_));
+  ASSERT_TRUE(activate_succeeds(controller_));
+
+  // publish_commands names the values with dof_names_, so this sends them in reverse order
+  dof_names_ = {"joint2", "joint1"};
+  publish_commands({20.0, 10.0}, {0.0, 0.0});
+  controller_->wait_for_commands(executor);
+  ASSERT_EQ(
+    controller_->update(rclcpp::Time(0), rclcpp::Duration::from_seconds(0.01)),
+    controller_interface::return_type::OK);
+
+  EXPECT_EQ(
+    controller_->ordered_exported_reference_interfaces_[0]->get_optional<double>().value_or(
+      std::numeric_limits<double>::quiet_NaN()),
+    10.0);
+  EXPECT_EQ(
+    controller_->ordered_exported_reference_interfaces_[1]->get_optional<double>().value_or(
+      std::numeric_limits<double>::quiet_NaN()),
+    20.0);
+}
+
+TEST_F(PidControllerTest, reference_message_with_unknown_dof_name_is_rejected)
+{
+  dof_names_ = {"joint1", "joint2"};
+  dof_state_values_ = {1.1, 2.2};
+  dof_command_values_ = {0.0, 0.0};
+  SetUpController("test_pid_controller_two_dofs");
+  rclcpp::executors::MultiThreadedExecutor executor;
+  executor.add_node(controller_->get_node()->get_node_base_interface());
+
+  ASSERT_TRUE(configure_succeeds(controller_));
+  ASSERT_TRUE(activate_succeeds(controller_));
+
+  dof_names_ = {"joint1", "joint3"};
+  publish_commands({10.0, 20.0}, {0.0, 0.0});
+  controller_->wait_for_commands(executor);
+  ASSERT_EQ(
+    controller_->update(rclcpp::Time(0), rclcpp::Duration::from_seconds(0.01)),
+    controller_interface::return_type::OK);
+
+  EXPECT_EQ(
+    controller_->ordered_exported_reference_interfaces_[0]->get_optional<double>().value_or(
+      std::numeric_limits<double>::quiet_NaN()),
+    1.1);
+  EXPECT_EQ(
+    controller_->ordered_exported_reference_interfaces_[1]->get_optional<double>().value_or(
+      std::numeric_limits<double>::quiet_NaN()),
+    2.2);
+}
+
+TEST_F(PidControllerTest, reference_message_without_values_dot)
+{
+  SetUpController();
+  rclcpp::executors::MultiThreadedExecutor executor;
+  executor.add_node(controller_->get_node()->get_node_base_interface());
+
+  ASSERT_TRUE(configure_succeeds(controller_));
+  ASSERT_TRUE(activate_succeeds(controller_));
+
+  publish_commands({5.0}, {});
+  controller_->wait_for_commands(executor);
+  ASSERT_EQ(
+    controller_->update(rclcpp::Time(0), rclcpp::Duration::from_seconds(0.01)),
+    controller_interface::return_type::OK);
+
+  EXPECT_EQ(
+    controller_->ordered_exported_reference_interfaces_[0]->get_optional<double>().value_or(
+      std::numeric_limits<double>::quiet_NaN()),
+    5.0);
+}
+
 /**
  * @brief Check the update logic in non chained mode with feedforward gain is 0
  *
